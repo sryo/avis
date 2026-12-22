@@ -10,6 +10,9 @@
 // --fium <out.json> also writes the run in fium's format (fium RULES.md K2): an A/B
 // run as <out.json> and its base side as <out>.base.json, judged with
 //   fium compare <out>.base.json <out.json> --noise bench/noise.json
+// A --no-base run with --fium times each rep beside bench/baseline.json's version and
+// writes it as if that version had run at its recorded speed: two such runs taken at
+// different times compare, however busy the Mac was.
 
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -173,10 +176,16 @@ export function runsDir() {
   return join(process.env.FIUM_HOME || join(homedir(), ".fium"), "runs", basename(dirname(common)));
 }
 
+// `run`'s timings with the machine's speed taken out: each rep over the reference's rep
+// beside it, times the reference's recorded p50.
+export function besideRef(ref, run, p50) {
+  return p50 > 0 ? { ...run, ms: run.ms.map((x, i) => (ref.ms[i] > 0 ? r3(x * p50 / ref.ms[i]) : x)) } : run;
+}
+
 export const outFile = (out) => (out ? resolve(ROOT, out) : join(runsDir(), "latest.json"));
 
-function baselineRef() {
-  try { return JSON.parse(readFileSync(join(ROOT, "bench/baseline.json"), "utf8")).rev; } catch { return "HEAD"; }
+function baseline() {
+  try { return JSON.parse(readFileSync(join(ROOT, "bench/baseline.json"), "utf8")); } catch { return { rev: "HEAD", results: {} }; }
 }
 
 export async function run(opts) {
@@ -186,11 +195,16 @@ export async function run(opts) {
   try { dirty = git("status", "--porcelain", "--", opts.src).trim() !== ""; } catch {}
   const runInfo = { rev: rev + (dirty ? "+dirty" : ""), static: staticOf(src) };
   if (opts.base === null) {
-    const { browser, results } = await runSources([src], opts);
+    const ref = opts.fium && baseline();
+    const { browser, results } = await runSources(ref ? [git("show", `${ref.rev}:${opts.src}`), src] : [src], opts);
+    if (ref) for (const [k, v] of Object.entries(results)) if (!v.error) {
+      const paired = besideRef(v[0], v[1], ref.results[k]?.p50);
+      results[k] = [{ ...paired, ...stats(paired.ms) }];
+    }
     const flat = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v.error ? v : opts.fium ? v[0] : (({ ms, ...rest }) => rest)(v[0])]));
     return { date: new Date().toISOString(), browser, reps: opts.reps, ...runInfo, results: flat };
   }
-  const baseRef = opts.base || baselineRef();
+  const baseRef = opts.base || baseline().rev;
   const baseSrc = git("show", `${baseRef}:${opts.src}`);
   const { browser, results } = await runSources([baseSrc, src], opts);
   const ab = {};

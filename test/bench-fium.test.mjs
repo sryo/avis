@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fiumSide, fiumFiles, outFile } from "../scripts/bench.mjs";
+import { fiumSide, fiumFiles, outFile, besideRef } from "../scripts/bench.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const common = execFileSync("git", ["-C", ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir"]).toString().trim();
@@ -71,4 +71,13 @@ test("FIUM_HOME moves the runs folder", () => {
   process.env.FIUM_HOME = "/tmp/fium-home";
   try { assert.equal(outFile(null), join("/tmp/fium-home/runs", basename(RUNS), "latest.json")); }
   finally { if (was === undefined) delete process.env.FIUM_HOME; else process.env.FIUM_HOME = was; }
+});
+
+test("a run alone is timed beside the baseline's version, so a busy Mac doesn't read as slower", () => {
+  // The Mac slows threefold halfway; the source under test takes twice the reference throughout.
+  const ref = { ms: [10, 10, 30, 30] }, run = { ms: [20, 20, 60, 60], bytes: 7 };
+  assert.deepEqual(besideRef(ref, run, 5), { ms: [10, 10, 10, 10], bytes: 7 });
+  // No reference timing to compare with: the raw one.
+  assert.deepEqual(besideRef({ ms: [0, 10] }, { ms: [1, 2] }, 5), { ms: [1, 1] });
+  assert.deepEqual(besideRef(ref, run, undefined), run);
 });
