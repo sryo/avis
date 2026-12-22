@@ -772,17 +772,32 @@
     }
     .annotate-stack:has(.btn.active)::before { display: none; }
 
-    .btn[data-act=point] {
-      --fold-x: 10px;
-      --fold-y: 8px;
-      position: relative;
-      z-index: 1;
+    /* Yellow paper with a folded corner: the annotate button and the popup. */
+    .btn[data-act=point], .popup {
       background: linear-gradient(180deg, #fff59d 0%, #f7e373 100%);
       color: #1a1a0e;
       border-radius: 0;
       border-bottom-right-radius: var(--fold-x) var(--fold-y);
       corner-bottom-right-shape: bevel;
       overflow: clip;
+    }
+    .btn[data-act=point]::after, .popup::before {
+      content: "";
+      background: inherit;
+      width: var(--fold-x); height: var(--fold-y);
+      position: absolute;
+      inset: auto 0 0 auto;
+      corner-top-left-shape: bevel;
+      border-top-left-radius: calc(100% - var(--fold-y)) 100%;
+      box-shadow: 0 0 calc((var(--fold-x) + var(--fold-y)) / 3) rgba(0,0,0,var(--fold-a));
+      pointer-events: none;
+    }
+    .btn[data-act=point] {
+      --fold-x: 10px;
+      --fold-y: 8px;
+      --fold-a: .2;
+      position: relative;
+      z-index: 1;
       padding: 12px 14px;
       font-weight: 500;
       transform: rotate(-3deg);
@@ -793,17 +808,6 @@
       transform: rotate(-3deg) translateY(-3px);
       background: linear-gradient(180deg, #fff7a8 0%, #faea84 100%);
       box-shadow: 0 5px 10px rgba(0,0,0,.22);
-    }
-    .btn[data-act=point]::after {
-      content: "";
-      background: inherit;
-      width: var(--fold-x); height: var(--fold-y);
-      position: absolute;
-      inset: auto 0 0 auto;
-      corner-top-left-shape: bevel;
-      border-top-left-radius: calc(100% - var(--fold-y)) 100%;
-      box-shadow: 0 0 calc((var(--fold-x) + var(--fold-y)) / 3) rgba(0,0,0,.2);
-      pointer-events: none;
     }
     .btn[data-act=point].active {
       background: #2a2a2a;
@@ -859,32 +863,24 @@
     .popup {
       --fold-x: 18px;
       --fold-y: 14px;
+      --fold-a: .25;
+      --line: rgba(26,26,14,.22);
+      --hi: #7a6a2e;
+      --mono: ui-monospace, monospace;
       position: fixed;
-      background: linear-gradient(180deg, #fff59d 0%, #f7e373 100%);
-      color: #1a1a0e;
-      border-radius: 0; padding: 14px; width: 260px;
+      padding: 14px; width: 260px;
       font-size: 13px; line-height: 1.4;
       box-shadow: 0 6px 14px rgba(0,0,0,.18), 0 2px 4px rgba(0,0,0,.08);
       transform: rotate(-2deg); transform-origin: top left;
       z-index: 110; pointer-events: auto;
-      border-bottom-right-radius: var(--fold-x) var(--fold-y);
-      corner-bottom-right-shape: bevel;
-      overflow: clip;
     }
-    .popup::before {
-      content: "";
-      background: inherit;
-      width: var(--fold-x); height: var(--fold-y);
-      position: absolute;
-      inset: auto 0 0 auto;
-      corner-top-left-shape: bevel;
-      border-top-left-radius: calc(100% - var(--fold-y)) 100%;
-      box-shadow: 0 0 calc((var(--fold-x) + var(--fold-y)) / 3) rgba(0,0,0,.25);
-      pointer-events: none;
+    :where(.popup button) { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+    .popup .trail, .popup-rule-selector, .popup-length-unit, .popup-decl-readonly, .popup-decl-was {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .popup .label {
       font-size: 11px; opacity: .55; margin-bottom: 10px;
-      word-break: break-all; font-family: ui-monospace, monospace;
+      word-break: break-all; font-family: var(--mono);
       cursor: grab; user-select: none; touch-action: none;
     }
     /* Reply: the agent's parent comment quoted in lavender on the yellow paper. */
@@ -910,7 +906,7 @@
     }
     .popup .hint { display: flex; justify-content: flex-end; gap: 12px; margin-top: 10px; font-size: 10px; }
     .popup .hint span { opacity: .45; flex: 1; }
-    .popup .act { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; opacity: .6; text-decoration: underline; }
+    .popup .act { font: inherit; opacity: .6; text-decoration: underline; }
     .popup .hint .act { display: none; }
     @media (pointer: coarse) {
       .popup .hint span { display: none; }
@@ -921,10 +917,7 @@
       font-size: 10px;
       opacity: .6;
       margin-bottom: 6px;
-      font-family: ui-monospace, monospace;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      font-family: var(--mono);
     }
     .popup .trail:empty { display: none; }
 
@@ -973,10 +966,9 @@
     }
 
     .popup-tweaks-toggle {
-      margin-top: 10px; background: transparent; border: 0; padding: 0;
-      font: 11px/1.2 ui-monospace, monospace;
-      color: #1a1a0e; opacity: .55;
-      cursor: pointer; user-select: none;
+      margin-top: 10px;
+      font: 11px/1.2 var(--mono);
+      opacity: .55; user-select: none;
       display: flex; align-items: center; gap: 6px; width: 100%;
     }
     .popup-tweaks-toggle:hover { opacity: 1; }
@@ -990,15 +982,13 @@
     }
     .popup-rule {
       margin-bottom: 8px;
-      border-top: 1px dashed rgba(26,26,14,.22);
+      border-top: 1px dashed var(--line);
       padding-top: 6px;
     }
     .popup-rule:first-child { border-top: 0; padding-top: 0; }
     .popup-rule-selector {
-      display: block; width: 100%; padding: 0; border: 0; background: transparent;
-      color: inherit; text-align: left; cursor: pointer;
-      font: 600 11px/1.2 ui-monospace, monospace;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      display: block; width: 100%; text-align: left;
+      font: 600 11px/1.2 var(--mono);
     }
     .popup-rule-selector::before { content: "▾ "; opacity: .45; }
     .popup-rule.folded .popup-rule-selector::before { content: "▸ "; }
@@ -1019,7 +1009,7 @@
     }
     /* Long names wrap at their hyphens instead of hiding behind an ellipsis. */
     .popup-decl-label {
-      font: 10px/1.15 ui-monospace, monospace;
+      font: 10px/1.15 var(--mono);
       opacity: .65;
       overflow-wrap: anywhere;
       align-self: center;
@@ -1028,46 +1018,29 @@
     .scrub-input:not(:focus) { cursor: ew-resize; touch-action: pan-y; }
     .popup-color { grid-column: 2 / 4; display: flex; gap: 4px; align-items: center; }
     .popup-decl .popup-color input[type=color] { width: 28px; flex: none; }
-    .popup-color-hex {
-      flex: 1; min-width: 0;
-      font: 10px/1.2 ui-monospace, monospace; color: #1a1a0e;
-      background: transparent; border: 1px solid rgba(26,26,14,.22); border-radius: 2px;
+    .popup-field, .popup-state {
+      width: 100%; min-width: 0;
+      font: 10px/1.2 var(--mono); color: inherit;
+      background: none; border: 1px solid var(--line); border-radius: 2px;
       padding: 2px 4px;
     }
-    .popup-color-hex:focus { outline: none; border-color: #7a6a2e; }
+    .popup-field:focus { outline: none; border-color: var(--hi); }
+    .popup-color-hex { flex: 1; width: auto; }
     .popup-decl input[type=color] {
       width: 100%; height: 18px; padding: 0;
       border: 1px solid rgba(26,26,14,.25); border-radius: 2px;
       background: transparent; cursor: pointer;
     }
-    .popup-length-input,
-    .popup-edge-all,
-    .popup-edge-input {
-      width: 100%; min-width: 0;
-      font: 10px/1.2 ui-monospace, monospace;
-      color: #1a1a0e;
-      background: transparent;
-      border: 1px solid rgba(26,26,14,.22);
-      border-radius: 2px;
-      padding: 2px 4px;
-    }
-    .popup-length-input:focus,
-    .popup-edge-all:focus,
-    .popup-edge-input:focus {
-      outline: none; border-color: #7a6a2e;
-    }
     .popup-edge-input { text-align: center; padding: 1px 2px; }
     .popup-length-unit {
-      font: 10px/1 ui-monospace, monospace;
+      font: 10px/1 var(--mono);
       opacity: .45;
       text-align: left;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .popup-decl .popup-decl-readonly {
       grid-column: 2 / 4;
-      font: 10px/1.2 ui-monospace, monospace;
+      font: 10px/1.2 var(--mono);
       opacity: .45;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .popup-decl.touched .popup-decl-label,
     .popup-decl.touched .popup-length-unit {
@@ -1075,36 +1048,23 @@
     }
     .popup-states { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
     .popup-states-gap { flex: 1; }
-    .popup-compare[aria-pressed="true"] { opacity: 1; border-color: #7a6a2e; font-weight: 600; }
     .popup-decl-was {
       grid-column: 2 / -1; justify-self: start;
-      background: transparent; border: 0; padding: 0;
-      font: 9px/1.2 ui-monospace, monospace; color: #1a1a0e;
-      opacity: .45; cursor: pointer;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+      font: 9px/1.2 var(--mono);
+      opacity: .45; max-width: 100%;
     }
     .popup-decl-was:hover { opacity: 1; text-decoration: underline; }
-    .popup-state {
-      font: 10px/1.2 ui-monospace, monospace; color: #1a1a0e;
-      background: transparent; border: 1px solid rgba(26,26,14,.22); border-radius: 2px;
-      padding: 1px 6px; cursor: pointer; opacity: .6;
-    }
-    .popup-state[aria-pressed="true"] { opacity: 1; border-color: #7a6a2e; font-weight: 600; }
-    .popup-reset-all, .popup-compare {
-      font: 10px/1.2 ui-monospace, monospace; color: #1a1a0e;
-      background: transparent; border: 1px solid rgba(26,26,14,.22); border-radius: 2px;
-      padding: 1px 6px; cursor: pointer; opacity: .6; touch-action: none; user-select: none;
-    }
+    .popup-state { width: auto; min-width: auto; padding: 1px 6px; opacity: .6; }
+    .popup-state[aria-pressed="true"] { opacity: 1; border-color: var(--hi); font-weight: 600; }
+    .popup-reset-all, .popup-compare { touch-action: none; user-select: none; }
     .popup-reset-all { border-color: transparent; }
     .popup-reset-all:hover { opacity: 1; text-decoration: underline; }
-    .popup-decl-token { padding-left: 8px; border-left: 2px solid rgba(26,26,14,.22); }
-    .popup-decl-shadow { grid-template-columns: 76px 1fr 32px; }
+    .popup-decl-token { padding-left: 8px; border-left: 2px solid var(--line); }
     .popup-shadow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
     .popup-decl-shadow .popup-length-unit { display: none; }
     .popup-edge-link {
-      background: transparent; border: 0; padding: 0;
-      font: 13px/1 ui-monospace, monospace;
-      color: #1a1a0e; opacity: .35; cursor: pointer;
+      font: 13px/1 var(--mono);
+      opacity: .35;
       align-self: center;
     }
     .popup-edge-link:hover { opacity: 1; }
@@ -1136,39 +1096,39 @@
     .popup-edge-diagram .d-ring,
     .popup-edge-diagram .d-inner {
       position: absolute; inset: 0;
-      border: 1px solid rgba(26,26,14,.22);
+      border: 1px solid var(--line);
     }
     .popup-edge-diagram .d-ring  { inset: 3px; background: rgba(26,26,14,.04); }
     .popup-edge-diagram .d-inner { inset: 6px; background: rgba(26,26,14,.10); border: 0; border-radius: 1px; }
     /* The focused input highlights its edge: a border side on the outer box (margin,
        inset) or ring (border-width), an inset shadow on the inner box otherwise.
        Unset --s makes box-shadow invalid at computed time, i.e. none. */
-    .popup-edge-grid[data-active=top] { --t: #7a6a2e; --s: 0 1px; }
-    .popup-edge-grid[data-active=right] { --r: #7a6a2e; --s: -1px 0; }
-    .popup-edge-grid[data-active=bottom] { --b: #7a6a2e; --s: 0 -1px; }
-    .popup-edge-grid[data-active=left] { --l: #7a6a2e; --s: 1px 0; }
+    .popup-edge-grid[data-active=top] { --t: var(--hi); --s: 0 1px; }
+    .popup-edge-grid[data-active=right] { --r: var(--hi); --s: -1px 0; }
+    .popup-edge-grid[data-active=bottom] { --b: var(--hi); --s: 0 -1px; }
+    .popup-edge-grid[data-active=left] { --l: var(--hi); --s: 1px 0; }
     .popup-edge-grid[data-active=tl] { --s: 1px 1px; }
     .popup-edge-grid[data-active=tr] { --s: -1px 1px; }
     .popup-edge-grid[data-active=bl] { --s: 1px -1px; }
     .popup-edge-grid[data-active=br] { --s: -1px -1px; }
     .popup-edge-grid:is([data-prop=margin], [data-prop=inset]) .d-outer,
     .popup-edge-grid[data-prop=border-width] .d-ring {
-      border-color: var(--t, rgba(26,26,14,.22)) var(--r, rgba(26,26,14,.22)) var(--b, rgba(26,26,14,.22)) var(--l, rgba(26,26,14,.22));
+      border-color: var(--t, var(--line)) var(--r, var(--line)) var(--b, var(--line)) var(--l, var(--line));
     }
-    .popup-edge-grid:is([data-prop=padding], [data-prop=border-radius]) .d-inner { box-shadow: inset var(--s) 0 0 #7a6a2e; }
+    .popup-edge-grid:is([data-prop=padding], [data-prop=border-radius]) .d-inner { box-shadow: inset var(--s) 0 0 var(--hi); }
     /* Each corner input rounds its own corner of the inner rect, live. */
     .popup-edge-grid[data-prop=border-radius] .d-inner {
       border-radius: var(--r-tl, 1px) var(--r-tr, 1px) var(--r-br, 1px) var(--r-bl, 1px);
     }
     .popup-rule-undo {
-      background: transparent; border: 0; padding: 2px 0;
-      font: 10px/1 ui-monospace, monospace;
-      color: #1a1a0e; opacity: .5; cursor: pointer;
+      padding: 2px 0;
+      font: 10px/1 var(--mono);
+      opacity: .5;
       margin-top: 2px;
     }
     .popup-rule-undo:hover { opacity: 1; text-decoration: underline; }
     .popup-tweaks-unreadable {
-      font: 9px/1.2 ui-monospace, monospace;
+      font: 9px/1.2 var(--mono);
       opacity: .4;
       margin-top: 6px;
     }
@@ -1465,8 +1425,8 @@
             return b;
           });
           // Held (or Alt held), the page shows without the popup's edits.
-          const compareBtn = h("button", "popup-compare", { type: "button", title: "Hold (or hold Alt) to see the page without these edits" }, "compare");
-          const resetAll = h("button", "popup-reset-all", { type: "button", hidden: "" }, "reset all");
+          const compareBtn = h("button", "popup-state popup-compare", { type: "button", title: "Hold (or hold Alt) to see the page without these edits" }, "compare");
+          const resetAll = h("button", "popup-state popup-reset-all", { type: "button", hidden: "" }, "reset all");
           const compare = (on) => {
             previewSheet.mute(on);
             compareBtn.setAttribute("aria-pressed", String(on));
@@ -1984,7 +1944,7 @@
   }
 
   function textInput(cls, attrs) {
-    const input = h("input", cls, { type: "text", spellcheck: "false", ...attrs });
+    const input = h("input", "popup-field " + cls, { type: "text", spellcheck: "false", ...attrs });
     input.addEventListener("focus", () => { input._focusValue = input.value; });
     return input;
   }
