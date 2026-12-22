@@ -995,9 +995,14 @@
     }
     .popup-rule:first-child { border-top: 0; padding-top: 0; }
     .popup-rule-selector {
+      display: block; width: 100%; padding: 0; border: 0; background: transparent;
+      color: inherit; text-align: left; cursor: pointer;
       font: 600 11px/1.2 ui-monospace, monospace;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+    .popup-rule-selector::before { content: "▾ "; opacity: .45; }
+    .popup-rule.folded .popup-rule-selector::before { content: "▸ "; }
+    .popup-rule.folded > :not(.popup-rule-selector, .popup-rule-source) { display: none; }
     .popup-rule-source {
       font: italic 9px/1.2 -apple-system, system-ui, sans-serif;
       opacity: .45;
@@ -1012,13 +1017,24 @@
       grid-template-columns: 76px 1fr 18px;
       align-items: stretch;
     }
+    /* Long names wrap at their hyphens instead of hiding behind an ellipsis. */
     .popup-decl-label {
-      font: 10px/1.2 ui-monospace, monospace;
+      font: 10px/1.15 ui-monospace, monospace;
       opacity: .65;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      overflow-wrap: anywhere;
       align-self: center;
     }
     .popup-decl-label.scrub { cursor: ew-resize; user-select: none; touch-action: none; }
+    .scrub-input:not(:focus) { cursor: ew-resize; touch-action: pan-y; }
+    .popup-color { grid-column: 2 / 4; display: flex; gap: 4px; align-items: center; }
+    .popup-decl .popup-color input[type=color] { width: 28px; flex: none; }
+    .popup-color-hex {
+      flex: 1; min-width: 0;
+      font: 10px/1.2 ui-monospace, monospace; color: #1a1a0e;
+      background: transparent; border: 1px solid rgba(26,26,14,.22); border-radius: 2px;
+      padding: 2px 4px;
+    }
+    .popup-color-hex:focus { outline: none; border-color: #7a6a2e; }
     .popup-decl input[type=color] {
       width: 100%; height: 18px; padding: 0;
       border: 1px solid rgba(26,26,14,.25); border-radius: 2px;
@@ -1057,13 +1073,30 @@
     .popup-decl.touched .popup-length-unit {
       opacity: 1; font-weight: 600;
     }
-    .popup-states { display: flex; gap: 4px; margin-bottom: 6px; }
+    .popup-states { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .popup-states-gap { flex: 1; }
+    .popup-compare[aria-pressed="true"] { opacity: 1; border-color: #7a6a2e; font-weight: 600; }
+    .popup-decl-was {
+      grid-column: 2 / -1; justify-self: start;
+      background: transparent; border: 0; padding: 0;
+      font: 9px/1.2 ui-monospace, monospace; color: #1a1a0e;
+      opacity: .45; cursor: pointer;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+    }
+    .popup-decl-was:hover { opacity: 1; text-decoration: underline; }
     .popup-state {
       font: 10px/1.2 ui-monospace, monospace; color: #1a1a0e;
       background: transparent; border: 1px solid rgba(26,26,14,.22); border-radius: 2px;
       padding: 1px 6px; cursor: pointer; opacity: .6;
     }
     .popup-state[aria-pressed="true"] { opacity: 1; border-color: #7a6a2e; font-weight: 600; }
+    .popup-reset-all, .popup-compare {
+      font: 10px/1.2 ui-monospace, monospace; color: #1a1a0e;
+      background: transparent; border: 1px solid rgba(26,26,14,.22); border-radius: 2px;
+      padding: 1px 6px; cursor: pointer; opacity: .6; touch-action: none; user-select: none;
+    }
+    .popup-reset-all { border-color: transparent; }
+    .popup-reset-all:hover { opacity: 1; text-decoration: underline; }
     .popup-decl-token { padding-left: 8px; border-left: 2px solid rgba(26,26,14,.22); }
     .popup-decl-shadow { grid-template-columns: 76px 1fr 32px; }
     .popup-shadow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
@@ -1431,7 +1464,29 @@
             });
             return b;
           });
-          tweaksRoot.append(h("div", "popup-states", { title: "Edit a state's rules; the preview holds that state" }, ...stateBtns), rulesRoot);
+          // Held (or Alt held), the page shows without the popup's edits.
+          const compareBtn = h("button", "popup-compare", { type: "button", title: "Hold (or hold Alt) to see the page without these edits" }, "compare");
+          const resetAll = h("button", "popup-reset-all", { type: "button", hidden: "" }, "reset all");
+          const compare = (on) => {
+            previewSheet.mute(on);
+            compareBtn.setAttribute("aria-pressed", String(on));
+          };
+          compareBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); compare(true); });
+          for (const t of ["pointerup", "pointerleave", "pointercancel"]) compareBtn.addEventListener(t, () => compare(false));
+          popup.addEventListener("keydown", (e) => { if (e.key === "Alt") compare(true); });
+          popup.addEventListener("keyup", (e) => { if (e.key === "Alt") compare(false); });
+          popup._onBlur = () => compare(false);
+          window.addEventListener("blur", popup._onBlur);
+          const syncReset = () => { resetAll.hidden = !edits.size; };
+          resetAll.addEventListener("click", () => {
+            for (const rb of ruleBlocks) rb.undo();
+            // Edits made under another state's tab have no block on screen.
+            for (const k of edits.keys()) previewSheet.clear(k);
+            edits.clear();
+            syncReset();
+          });
+          tweaksRoot.append(h("div", "popup-states", { title: "Edit a state's rules; the preview holds that state" }, ...stateBtns,
+            h("span", "popup-states-gap"), resetAll, compareBtn), rulesRoot);
 
           // The preview applies to the element in every state: it shows the forced one.
           function renderRules(state) {
@@ -1450,10 +1505,12 @@
                   property: decl.property, before: tok ? tok.declared : decl.value, after,
                 });
                 previewSheet.set(k, decl.property, after, tok ? { sel: tok.selectorText, conds: tok.conds } : { conds: entry.conds });
+                syncReset();
               }, (property, tok) => {
                 const k = key(tok, property);
                 edits.delete(k);
                 previewSheet.clear(k);
+                syncReset();
               }, { count: countMatches(targetEl, entry, state), hist, seen, tokenFor: (name) => findTokenRule(targetEl, name) });
               ruleBlocks.push(rb);
               rulesRoot.appendChild(rb.block);
@@ -1466,6 +1523,8 @@
             // Edits made in another state show up again where their rule is listed.
             for (const t of [...edits.values()]) ruleBlocks.some((rb) => rb.hydrateTweak(t));
             kept = kept.filter((t) => !(typeof t.after === "string" && ruleBlocks.some((rb) => rb.hydrateTweak(t))));
+            // Past the first two, blocks without edits start folded.
+            ruleBlocks.forEach((rb, i) => rb.fold(i > 1 && !rb.block.querySelector(".touched")));
           }
           renderRules("");
 
@@ -1620,6 +1679,7 @@
     if (popup) {
       if (popup._previewSheet) popup._previewSheet.detach();
       if (popup._endDrag) popup._endDrag();
+      if (popup._onBlur) window.removeEventListener("blur", popup._onBlur);
       if (popup._onOutside) document.removeEventListener("pointerdown", popup._onOutside, true);
       if (popup._ownsKeydown) window.removeEventListener("keydown", onKeydown, true);
       popup.remove();
@@ -1752,6 +1812,8 @@
         }
         if (!value || raw.some((d) => d.property === property)) continue;
       }
+      // `background: #fff` resets eight longhands to initial: only show the ones the author wrote.
+      if (value === "initial" && !new RegExp(`(^|[\\s;])${property}\\s*:`).test(s.cssText)) continue;
       raw.push({ property, value, priority: s.getPropertyPriority(property) });
     }
     const byProp = new Map(raw.map((d) => [d.property, d]));
@@ -1781,7 +1843,7 @@
     const s = String(text ?? "").trim();
     if (!s) return null;
     if (/^(auto|inherit|initial|unset)$/.test(s)) return { raw: s };
-    const m = s.match(/^(-?\d*\.?\d+)\s*(px|rem|em|%|vw|vh|fr|ch|ex)?$/i);
+    const m = s.match(/^(-?\d*\.?\d+)\s*(px|rem|em|%|vw|vh|fr|ch|ex|deg|turn|ms|s)?$/i);
     if (!m) return null;
     return { n: parseFloat(m[1]), unit: (m[2] || fallbackUnit || "px").toLowerCase() };
   }
@@ -1807,7 +1869,7 @@
     return values.slice(0, n).map((v) => round3(v) + unit).join(" ");
   }
 
-  const unitStep = (unit) => /^(r?em|ch|ex)$/.test(unit) ? 0.05 : 1;
+  const unitStep = (unit) => /^(r?em|ch|ex|s|turn)$/.test(unit) ? 0.05 : unit === "ms" ? 10 : 1;
 
   // One layer of `[inset] x y [blur [spread]] color` in px, in any token order; else null.
   // Several layers, other units and colors without a color control stay read-only.
@@ -1854,14 +1916,17 @@
         (/color|fill|stroke/.test(property) && /^[a-z]+$/i.test(v) && namedHex(v))) return { kind: "color" };
     const parsed = LONGHAND_GROUPS.some((g) => g[0] === property) && parseShorthand4(v);
     if (parsed) return { kind: "edges", shape: property === "border-radius" ? "corners" : "sides", ...parsed };
-    const lenMatch = v.match(/^(-?\d+(?:\.\d+)?)(px|rem|em|%|vw|vh|fr|ch|ex)$/i);
+    const lenMatch = v.match(/^(-?\d+(?:\.\d+)?)(px|rem|em|%|vw|vh|fr|ch|ex|deg|turn|ms|s)$/i);
     if (lenMatch) {
       const unit = lenMatch[2].toLowerCase();
       return { kind: "length", unit, step: unitStep(unit) };
     }
     if (/^-?\d+(?:\.\d+)?$/.test(v)) {
       const n = parseFloat(v);
-      const isFractional = !Number.isInteger(n) || (n >= 0 && n <= 1 && !/^(z-index|order|orphans|widows|.*-count)$/.test(property));
+      if (property === "font-weight" && n % 100 === 0) return { kind: "number", step: 100 };
+      // Shift steps flex factors by whole numbers.
+      if (/^flex-(grow|shrink)$/.test(property)) return { kind: "number", step: 0.1 };
+      const isFractional = !Number.isInteger(n) || (n >= 0 && n <= 1 && !/^(z-index|order|orphans|widows|.*-count|(-webkit-)?line-clamp)$/.test(property));
       return { kind: "number", step: isFractional ? 0.01 : 1 };
     }
     return { kind: "readonly" };
@@ -1875,12 +1940,13 @@
     let selector = null;
     let sheet = null; // CSSStyleSheet, or the <style> fallback
     let scope = document; // the document or shadow root the sheet joins
+    let muted = false;
     // Each tweak lands in its rule's @media/@supports wrappers, on the element's selector
     // unless it names its own (a token's rule applies wherever that rule does).
     function flush() {
       if (!selector || !sheet) return;
       const groups = new Map();
-      for (const t of tweaks.values()) {
+      for (const t of muted ? [] : tweaks.values()) {
         const sel = t.sel || selector, k = [...t.conds, sel].join("\n");
         const g = groups.get(k) || groups.set(k, { sel, conds: t.conds, body: "" }).get(k);
         g.body += ` ${t.prop}: ${t.value} !important;`;
@@ -1907,6 +1973,7 @@
       },
       set(key, prop, value, { sel, conds = [] } = {}) { tweaks.delete(key); tweaks.set(key, { prop, value, sel, conds }); flush(); },
       clear(key) { tweaks.delete(key); flush(); },
+      mute(on) { if (muted !== on) { muted = on; flush(); } },
       detach() {
         if (sheet && sheet.remove) sheet.remove();
         else if (sheet) scope.adoptedStyleSheets = scope.adoptedStyleSheets.filter((s) => s !== sheet);
@@ -1923,7 +1990,8 @@
   }
 
   // Enter commits. With `read`, ArrowUp/Down hand read() ± step() (Shift = 10x) to write(),
-  // and so does dragging `label` sideways, a step per 4px.
+  // and so does dragging `label`, or the unfocused input itself, sideways, a step per 4px.
+  // A click on the input without a drag focuses it for typing.
   function stepKeys(input, step, read, write, label) {
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); input.blur(); return; }
@@ -1934,21 +2002,31 @@
       e.preventDefault();
       write(round3(cur + dir * step() * (e.shiftKey ? 10 : 1)));
     });
-    if (!label) return;
-    label.classList.add("scrub");
-    label.addEventListener("pointerdown", (e) => {
-      const start = read();
-      if (Number.isNaN(start)) return;
-      e.preventDefault();
-      try { label.setPointerCapture(e.pointerId); } catch {}
-      const ac = new AbortController();
-      let last = start;
-      label.addEventListener("pointermove", (ev) => {
-        const n = round3(start + Math.round((ev.clientX - e.clientX) / 4) * step() * (ev.shiftKey ? 10 : 1));
-        if (n !== last) write(last = n);
-      }, { signal: ac.signal });
-      for (const t of ["pointerup", "pointercancel"]) label.addEventListener(t, () => ac.abort(), { signal: ac.signal });
-    });
+    if (!read) return;
+    const scrub = (el, isInput) => {
+      el.classList.add(isInput ? "scrub-input" : "scrub");
+      el.addEventListener("pointerdown", (e) => {
+        if (isInput && (e.button !== 0 || el.matches(":focus"))) return;
+        const start = read();
+        if (Number.isNaN(start)) return;
+        e.preventDefault();
+        try { el.setPointerCapture(e.pointerId); } catch {}
+        const ac = new AbortController();
+        let last = start, moved = false;
+        el.addEventListener("pointermove", (ev) => {
+          if (Math.abs(ev.clientX - e.clientX) > 3) moved = true;
+          const n = round3(start + Math.round((ev.clientX - e.clientX) / 4) * step() * (ev.shiftKey ? 10 : 1));
+          if (moved && n !== last) write(last = n);
+        }, { signal: ac.signal });
+        el.addEventListener("pointerup", () => {
+          ac.abort();
+          if (isInput && !moved) { el.focus(); el.select(); }
+        }, { signal: ac.signal });
+        el.addEventListener("pointercancel", () => ac.abort(), { signal: ac.signal });
+      });
+    };
+    scrub(input, true);
+    if (label) scrub(label, false);
   }
 
   // Each control fills `row` after its label and returns setValue.
@@ -2046,20 +2124,25 @@
   }
 
   function colorControl(row, decl, onChange) {
+    // A swatch plus the hex as a text field: it fits the row and can be typed into.
     const input = h("input", 0, { type: "color", "aria-label": decl.property });
-    const badge = h("span", "popup-length-unit");
-    const setValue = (v) => { input.value = rgbToHex(v); badge.textContent = input.value; };
+    const badge = textInput("popup-color-hex", { "aria-label": decl.property + " hex", maxlength: "7" });
+    const setValue = (v) => { input.value = rgbToHex(v); badge.value = input.value; };
     setValue(decl.value);
     // The picker has no alpha; keep the original's, from rgba()/hsla()/"/ a" or #rgba/#rrggbbaa.
     const alpha = decl.value.match(/(?:(?:[^,]*,){3}|\/)\s*([\d.]+)(%?)\s*\)$/);
     const hx = decl.value.trim().match(/^#(?:[0-9a-f]{3}([0-9a-f])|[0-9a-f]{6}([0-9a-f]{2}))$/i);
     const a = alpha ? alpha[1] / (alpha[2] ? 100 : 1) : hx ? round3(parseInt(hx[2] || hx[1] + hx[1], 16) / 255) : 1;
-    input.addEventListener("input", () => {
-      const v = input.value;
-      badge.textContent = v;
-      onChange(a < 1 ? `rgba(${[1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).join(", ")}, ${a})` : v);
+    const emit = (v) => onChange(a < 1 ? `rgba(${[1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).join(", ")}, ${a})` : v);
+    input.addEventListener("input", () => { badge.value = input.value; emit(input.value); });
+    badge.addEventListener("change", () => {
+      const m = badge.value.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
+      if (m) input.value = "#" + (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]).toLowerCase();
+      badge.value = input.value;
+      if (m) emit(input.value);
     });
-    row.append(input, badge);
+    stepKeys(badge);
+    row.append(h("span", "popup-color", 0, input, badge));
     return setValue;
   }
 
@@ -2094,7 +2177,7 @@
   function buildDeclarationRow(decl, onChange) {
     const { kind, value } = decl;
     const row = h("div", kind === "edges" ? "popup-decl popup-decl-edges" : kind === "shadow" ? "popup-decl popup-decl-shadow" : "popup-decl", 0,
-      h("span", "popup-decl-label", 0, decl.property));
+      h("span", "popup-decl-label", { title: decl.property }, decl.property));
     if (kind === "readonly") {
       row.append(h("span", "popup-decl-readonly", { title: value }, value));
       return { row, setValue() {} };
@@ -2108,9 +2191,15 @@
   function buildRuleBlock(entry, source, onTweak, onClear, opts = {}) {
     const { hist = { stack: [] }, tokenFor } = opts;
     const block = h("div", "popup-rule", 0,
-      h("div", "popup-rule-selector", { title: entry.selectorText }, entry.selectorText),
+      h("button", "popup-rule-selector", { type: "button", title: entry.selectorText, "aria-expanded": "true" }, entry.selectorText),
       h("div", "popup-rule-source", 0, source + (opts.count == null ? "" : ` · ${opts.count} on page`)));
     const undoBtn = h("button", "popup-rule-undo", { type: "button", hidden: "" }, "↩ undo tweaks");
+    const selBtn = block.firstChild;
+    const fold = (folded) => {
+      block.classList.toggle("folded", folded);
+      selBtn.setAttribute("aria-expanded", String(!folded));
+    };
+    selBtn.addEventListener("click", () => fold(!block.classList.contains("folded")));
     const infos = [];
     const touch = (info, v) => {
       // Cmd+Z restores a control's value from before its current run of edits.
@@ -2119,16 +2208,21 @@
       // Back to the page's value: no tweak.
       if (v === info.decl.value) {
         info.row.classList.remove("touched");
+        info.was.remove();
         undoBtn.hidden = !block.querySelector(".touched");
         return onClear(info.decl.property, info.tok);
       }
       info.row.classList.add("touched");
+      if (!info.was.isConnected) info.row.append(info.was);
       undoBtn.hidden = false;
       onTweak(info.decl, v, info.tok);
     };
     const addRow = (decl, tok) => {
       const info = { decl, tok, cur: decl.value, ...buildDeclarationRow(decl, (v) => touch(info, v)) };
       info.revert = (v) => { info.setValue(v); touch(info, v); };
+      // The page's own value, shown once the row changes; clicking puts it back.
+      info.was = h("button", "popup-decl-was", { type: "button", title: "Back to the page's value" }, "was " + decl.value);
+      info.was.addEventListener("click", () => info.revert(decl.value));
       infos.push(info);
       return info;
     };
@@ -2154,17 +2248,24 @@
       for (const info of infos) {
         if (info.row.classList.contains("touched")) {
           info.row.classList.remove("touched");
+          info.was.remove();
           info.setValue(info.decl.value);
           info.cur = info.decl.value;
           onClear(info.decl.property, info.tok);
         }
       }
       undoBtn.hidden = true;
+      // Cmd+Z no longer reaches values from before the undo.
+      const rest = hist.stack.filter((e) => !infos.includes(e.info));
+      hist.stack.length = 0;
+      hist.stack.push(...rest);
     });
     block.append(undoBtn);
 
     return {
       block,
+      fold,
+      undo: () => { if (!undoBtn.hidden) undoBtn.click(); },
       // A saved tweak lands on this block's own declaration, or on a token row it carries.
       hydrateTweak(t) {
         const own = t.selector === entry.selectorText && (t.source === source || !String(t.source).includes("@"));

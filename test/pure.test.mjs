@@ -62,7 +62,12 @@ test("inferControl", () => {
   assert.deepEqual({ ...len }, { kind: "length", unit: "rem", step: 0.05 });
   assert.equal(t.inferControl("12px", "width").step, 1);
   assert.deepEqual({ ...t.inferControl("0.5", "opacity") }, { kind: "number", step: 0.01 });
-  assert.equal(t.inferControl("400", "font-weight").step, 1);
+  assert.equal(t.inferControl("400", "font-weight").step, 100);
+  assert.equal(t.inferControl("450", "font-weight").step, 1);
+  assert.deepEqual({ ...t.inferControl("45deg", "rotate") }, { kind: "length", unit: "deg", step: 1 });
+  assert.deepEqual({ ...t.inferControl("0.2s", "transition-duration") }, { kind: "length", unit: "s", step: 0.05 });
+  assert.deepEqual({ ...t.inferControl("150ms", "animation-delay") }, { kind: "length", unit: "ms", step: 10 });
+  assert.equal(t.inferControl("0.5turn", "rotate").unit, "turn");
   assert.equal(t.inferControl("linear-gradient(red, blue)", "background").kind, "readonly");
 });
 

@@ -192,7 +192,8 @@ test("integer-only numbers step by 1, fractional ones by 0.01", () =>
     assert.equal(t.inferControl("0", "order").step, 1);
     assert.equal(t.inferControl("1", "column-count").step, 1);
     assert.equal(t.inferControl("1", "opacity").step, 0.01);
-    assert.equal(t.inferControl("1", "flex-grow").step, 0.01);
+    assert.equal(t.inferControl("1", "flex-grow").step, 0.1);
+    assert.equal(t.inferControl("1", "-webkit-line-clamp").step, 1);
     assert.equal(t.inferControl("1.5", "line-height").step, 0.01);
     assert.equal(t.inferControl("1", "border-image-outset").step, 0.01);
     assert.equal(t.inferControl("0", "border-top-width").step, 0.01);
@@ -261,4 +262,109 @@ test("an 8-digit hex color keeps its alpha", () =>
     ui.setColor(ui.blocks()[0], "#00ff00");
     ui.commit("c");
     assert.equal(plain(avis.summary())[0].styleTweaks[0].after, "rgba(0, 255, 0, 0.502)");
+  }));
+
+test("a touched row shows the page's value and clicking it reverts the row", () =>
+  withPage(TWO, ({ avis, ui }) => {
+    ui.pick();
+    const [card] = ui.blocks();
+    ui.setColor(card, "#111111");
+    const was = card.querySelector(".popup-decl-was");
+    assert.equal(was.textContent, "was #ff0000");
+    was.click();
+    assert.equal(card.querySelector(".touched"), null);
+    assert.equal(card.querySelector(".popup-decl-was"), null);
+    ui.commit("c");
+    assert.equal(plain(avis.summary())[0].styleTweaks, undefined);
+  }));
+
+test("holding compare shows the page without the edits, then puts them back", () =>
+  withPage(TWO, ({ window, ui }) => {
+    ui.pick();
+    ui.setColor(ui.blocks()[0], "#111111");
+    const btn = ui.shadow.querySelector(".popup-compare");
+    assert.match(sheetText(window), /#111111/);
+    btn.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
+    assert.doesNotMatch(sheetText(window), /#111111/);
+    btn.dispatchEvent(new window.PointerEvent("pointerup", { bubbles: true }));
+    assert.match(sheetText(window), /#111111/);
+    const popup = ui.shadow.querySelector(".popup");
+    popup.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Alt", bubbles: true }));
+    assert.doesNotMatch(sheetText(window), /#111111/);
+    popup.dispatchEvent(new window.KeyboardEvent("keyup", { key: "Alt", bubbles: true }));
+    assert.match(sheetText(window), /#111111/);
+  }));
+
+test("reset all clears every block and Cmd+Z can't bring the edits back", () =>
+  withPage(TWO, ({ window, avis, ui }) => {
+    ui.pick();
+    const reset = ui.shadow.querySelector(".popup-reset-all");
+    assert.equal(reset.hidden, true);
+    const [card, hot] = ui.blocks();
+    ui.setColor(card, "#111111");
+    ui.setColor(hot, "#222222");
+    assert.equal(reset.hidden, false);
+    reset.click();
+    assert.equal(reset.hidden, true);
+    ui.shadow.querySelector(".popup").dispatchEvent(new window.KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true }));
+    ui.commit("c");
+    assert.equal(plain(avis.summary())[0].styleTweaks, undefined);
+  }));
+
+test("blocks past the first two start folded unless edited; the selector toggles them", () =>
+  withPage(`<style>.a { color: #ff0000 } .a.b { color: #00ff00 } .a.b.c { color: #0000ff }</style><div class="a b c" id="t">x</div>`, ({ ui }) => {
+    ui.pick();
+    const blocks = ui.blocks();
+    assert.deepEqual(blocks.map((b) => b.classList.contains("folded")), [false, false, true]);
+    const sel = blocks[2].querySelector(".popup-rule-selector");
+    sel.click();
+    assert.equal(blocks[2].classList.contains("folded"), false);
+    assert.equal(sel.getAttribute("aria-expanded"), "true");
+  }));
+
+test("durations and angles get a length control", () =>
+  withPage(`<style>#t { transition-duration: 0.2s; rotate: 10deg }</style><div id="t">x</div>`, ({ window, avis, ui }) => {
+    ui.pick();
+    const inputs = [...ui.shadow.querySelectorAll(".popup-length-input")];
+    const dur = inputs.find((i) => i.getAttribute("aria-label") === "transition-duration");
+    const rot = inputs.find((i) => i.getAttribute("aria-label") === "rotate");
+    dur.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    rot.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", shiftKey: true, bubbles: true }));
+    ui.commit("c");
+    const after = Object.fromEntries(plain(avis.summary())[0].styleTweaks.map((x) => [x.property, x.after]));
+    assert.deepEqual(after, { "transition-duration": "0.25s", rotate: "20deg" });
+  }));
+
+test("dragging a value box scrubs it; a click without a drag focuses it", () =>
+  withPage(LEN, ({ window, ui }) => {
+    ui.pick();
+    const inp = lenInput(ui);
+    const ev = (type, x) => inp.dispatchEvent(new window.PointerEvent(type, { bubbles: true, button: 0, clientX: x }));
+    ev("pointerdown", 100); ev("pointermove", 120); ev("pointerup", 120);
+    assert.equal(inp.value, "13px");
+    assert.notEqual(ui.shadow.activeElement, inp);
+    ev("pointerdown", 100); ev("pointermove", 102); ev("pointerup", 102);
+    assert.equal(inp.value, "13px");
+    assert.equal(ui.shadow.activeElement, inp);
+  }));
+
+test("longhands a shorthand resets to initial get no rows; written ones do", () =>
+  withPage(`<style>#t { background: #fafafa; background-image: initial }</style><div id="t">x</div>`, ({ ui }) => {
+    ui.pick();
+    const props = [...ui.blocks()[0].querySelectorAll(".popup-decl-label")].map((l) => l.textContent);
+    assert.ok(props.includes("background-color"));
+    assert.ok(!props.includes("background-position-x"));
+  }));
+
+test("typing a hex into the color field previews it", () =>
+  withPage(TWO, ({ avis, ui }) => {
+    ui.pick();
+    const hex = ui.blocks()[0].querySelector(".popup-color-hex");
+    assert.equal(hex.value, "#ff0000");
+    ui.change(hex, "0f0");
+    assert.equal(hex.value, "#00ff00");
+    ui.change(hex, "nope");
+    assert.equal(hex.value, "#00ff00");
+    ui.commit("c");
+    assert.equal(plain(avis.summary())[0].styleTweaks[0].after, "#00ff00");
   }));
