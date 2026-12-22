@@ -397,8 +397,7 @@
     } catch (e) {
       if (!was) avisWarn("[avis] persist failed - annotations won't survive a reload.", e);
     }
-    const tb = shadow.querySelector(".toolbar");
-    if (tb) tb.classList.toggle("persist-broken", persistBroken);
+    shadow.querySelector(".toolbar")?.classList.toggle("persist-broken", persistBroken);
   }
   // Probes with a scratch key so asking never rewrites the store or wakes other tabs' reloads.
   function persistOK() {
@@ -432,12 +431,8 @@
 
   function getReactInfo(el) {
     // SSR nodes (RSC, Astro islands) have no fiber; their nearest hydrated ancestor does.
-    let node = el;
-    let key = getFiberKey(node);
-    while (!key && node && node.parentElement) {
-      node = node.parentElement;
-      key = getFiberKey(node);
-    }
+    let node = el, key;
+    while (node && !(key = getFiberKey(node))) node = node.parentElement;
     if (!key) return null;
     let fiber = node[key];
     let source = null;
@@ -463,7 +458,7 @@
     return {
       source,
       componentPath: components.length
-        ? components.slice().reverse().map((c) => `<${c}>`).join(" ")
+        ? components.reverse().map((c) => `<${c}>`).join(" ")
         : null,
     };
   }
@@ -1288,8 +1283,9 @@
 
   function exitPointMode() {
     state.pointing = false;
-    if (overlay) { overlay.remove(); overlay = null; }
-    if (outline) { outline.remove(); outline = null; }
+    overlay?.remove();
+    outline?.remove();
+    overlay = outline = null;
     lastHoverEl = null;
     window.removeEventListener("keydown", onKeydown, true);
     render();
