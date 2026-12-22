@@ -1856,13 +1856,9 @@
         (/color|fill|stroke/.test(property) && /^[a-z]+$/i.test(v) && namedHex(v))) return { kind: "color" };
     const parsed = LONGHAND_GROUPS.some((g) => g[0] === property) && parseShorthand4(v);
     if (parsed) return { kind: "edges", shape: property === "border-radius" ? "corners" : "sides", ...parsed };
-    const lenMatch = v.match(/^(-?\d+(?:\.\d+)?)(px|rem|em|%|vw|vh|fr|ch|ex|deg|turn|ms|s)$/i);
-    if (lenMatch) {
-      const unit = lenMatch[2].toLowerCase();
-      return { kind: "length", unit, step: unitStep(unit) };
-    }
-    if (/^-?\d+(?:\.\d+)?$/.test(v)) {
-      const n = parseFloat(v);
+    const { n, unit } = parseDimension(v, "none") || {};
+    if (n != null) {
+      if (unit !== "none") return { kind: "length", unit, step: unitStep(unit) };
       if (property === "font-weight" && n % 100 === 0) return { kind: "number", step: 100 };
       // Shift steps flex factors by whole numbers.
       if (/^flex-(grow|shrink)$/.test(property)) return { kind: "number", step: 0.1 };
