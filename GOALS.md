@@ -18,11 +18,12 @@ You leave comments right on a page and your agent sees them in context, or the a
 | Goal | Metric | Where | Run |
 |---|---|---|---|
 | 1 | annotation fields populate on every fixture | `npm test` | `npm test` |
+| 1 | read-only tweak rows on a picked card | `scripts/tweakrows.mjs`: picks a card styled like a real page, counts the popup rows a reviewer can't edit | `node scripts/tweakrows.mjs` |
 | 2 | toolbar.js bytes and gzip; mount ms (cold parse and compile) | `node scripts/bench.mjs` | `node scripts/bench.mjs --no-base --out ~/.fium/runs/avis/done.raw.json --fium ~/.fium/runs/avis/done.json >&2 && echo ~/.fium/runs/avis/done.json` |
 | 3 | hover, scroll reposition, page mousedown, console.warn ms | `node scripts/bench.mjs`: hover x300 ms, scroll reposition @100 ms, page mousedown x300 ms, console.warn x2000 (obj) ms | `node scripts/bench.mjs --no-base --out ~/.fium/runs/avis/done.raw.json --fium ~/.fium/runs/avis/done.json >&2 && echo ~/.fium/runs/avis/done.json` |
 | 4 | SKILL.md at most 5000 bytes | `test/doc.test.mjs` | `node --test test/doc.test.mjs && wc -c < SKILL.md` |
 
-Caps: `all=ask quality=hard bytes=ask+10% time=ask+10% toolbar.js*=ask summary*=ask mount*=ask`
+Caps: `all=ask quality=hard time=ask+10% loc=ask+10% bytes=ask+10% toolbar.js*=ask summary*=ask mount*=ask`
 
 ## Non-goals
 - Syncing comments between people or machines.
