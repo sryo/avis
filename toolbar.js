@@ -2205,20 +2205,9 @@
       }
     }
     undoBtn.addEventListener("click", () => {
-      for (const info of infos) {
-        if (info.row.classList.contains("touched")) {
-          info.row.classList.remove("touched");
-          info.was.remove();
-          info.setValue(info.decl.value);
-          info.cur = info.decl.value;
-          onClear(info.decl.property, info.tok);
-        }
-      }
-      undoBtn.hidden = true;
+      for (const info of infos) if (info.row.classList.contains("touched")) info.revert(info.decl.value);
       // Cmd+Z no longer reaches values from before the undo.
-      const rest = hist.stack.filter((e) => !infos.includes(e.info));
-      hist.stack.length = 0;
-      hist.stack.push(...rest);
+      hist.stack = hist.stack.filter((e) => !infos.includes(e.info));
     });
     block.append(undoBtn);
 
