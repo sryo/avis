@@ -1352,15 +1352,15 @@
     if (isReply && !el) el = resolveTarget(existing.elementPath);
     const selector = el ? getSelector(el) : null;
     // Outside point mode the popup owns the Escape listener.
-    const ownsKeydown = !state.pointing;
-    if (ownsKeydown) window.addEventListener("keydown", onKeydown, true);
+    const gone = new AbortController(), { signal } = gone;
+    if (!state.pointing) window.addEventListener("keydown", onKeydown, { capture: true, signal });
     popup = h("div", "popup" + (isReply ? " reply" : ""), { role: "dialog", "aria-label": isReply ? "reply" : "annotation" },
       h("div", "trail"),
       h("div", "label"),
       h("textarea", 0, { placeholder: isReply ? "reply…" : "What should change?", "aria-label": "comment" }),
       h("div", "hint", 0, h("span", 0, 0, "click outside to save · esc to discard"),
         h("button", "act discard", { type: "button" }, "discard"), h("button", "act save", { type: "button" }, "save")));
-    popup._ownsKeydown = ownsKeydown;
+    popup._gone = gone;
     popup.querySelector(".label").textContent = isReply
       ? `↪ ${(existing.comment || "").slice(0, 60)}`
       : isEdit
@@ -1435,8 +1435,7 @@
           for (const t of ["pointerup", "pointerleave", "pointercancel"]) compareBtn.addEventListener(t, () => compare(false));
           popup.addEventListener("keydown", (e) => { if (e.key === "Alt") compare(true); });
           popup.addEventListener("keyup", (e) => { if (e.key === "Alt") compare(false); });
-          popup._onBlur = () => compare(false);
-          window.addEventListener("blur", popup._onBlur);
+          window.addEventListener("blur", () => compare(false), { signal });
           const syncReset = () => { resetAll.hidden = !edits.size; };
           resetAll.addEventListener("click", () => {
             for (const rb of ruleBlocks) rb.undo();
@@ -1530,37 +1529,21 @@
     ta.setSelectionRange(ta.value.length, ta.value.length);
 
     const labelEl = popup.querySelector(".label");
-    let drag = null;
     labelEl.addEventListener("pointerdown", (e) => {
       if (e.target.closest("button")) return;
       e.preventDefault();
-      drag = {
-        startX: e.clientX,
-        startY: e.clientY,
-        baseLeft: parseFloat(popup.style.left) || 0,
-        baseTop: parseFloat(popup.style.top) || 0,
-      };
+      const dx = (parseFloat(popup.style.left) || 0) - e.clientX, dy = (parseFloat(popup.style.top) || 0) - e.clientY;
+      const ac = new AbortController(), on = { signal: ac.signal };
+      const end = popup._endDrag = () => { ac.abort(); popup.classList.remove("dragging"); };
       popup.classList.add("dragging");
-      document.addEventListener("pointermove", onPopupDrag);
-      document.addEventListener("pointerup", onPopupDragEnd);
-      document.addEventListener("pointercancel", onPopupDragEnd);
+      document.addEventListener("pointermove", (ev) => {
+        const b = viewBounds();
+        popup.style.left = Math.max(b.l - 200, Math.min(b.r - 60, ev.clientX + dx)) + "px";
+        popup.style.top = Math.max(b.t, Math.min(b.b - 30, ev.clientY + dy)) + "px";
+      }, on);
+      document.addEventListener("pointerup", end, on);
+      document.addEventListener("pointercancel", end, on);
     });
-    function onPopupDrag(e) {
-      if (!drag) return;
-      const nx = drag.baseLeft + e.clientX - drag.startX;
-      const ny = drag.baseTop + e.clientY - drag.startY;
-      const b = viewBounds();
-      popup.style.left = Math.max(b.l - 200, Math.min(b.r - 60, nx)) + "px";
-      popup.style.top = Math.max(b.t, Math.min(b.b - 30, ny)) + "px";
-    }
-    function onPopupDragEnd() {
-      document.removeEventListener("pointermove", onPopupDrag);
-      document.removeEventListener("pointerup", onPopupDragEnd);
-      document.removeEventListener("pointercancel", onPopupDragEnd);
-      drag = null;
-      popup.classList.remove("dragging");
-    }
-    popup._endDrag = onPopupDragEnd;
 
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commit();
@@ -1575,8 +1558,7 @@
       if (path.some((n) => n.classList && n.classList.contains("marker"))) return;
       commit();
     }
-    document.addEventListener("pointerdown", onOutside, true);
-    popup._onOutside = onOutside;
+    document.addEventListener("pointerdown", onOutside, { capture: true, signal });
     popup._commit = commit;
 
     function commit() {
@@ -1639,9 +1621,7 @@
     if (popup) {
       if (popup._previewSheet) popup._previewSheet.detach();
       if (popup._endDrag) popup._endDrag();
-      if (popup._onBlur) window.removeEventListener("blur", popup._onBlur);
-      if (popup._onOutside) document.removeEventListener("pointerdown", popup._onOutside, true);
-      if (popup._ownsKeydown) window.removeEventListener("keydown", onKeydown, true);
+      popup._gone.abort();
       popup.remove();
       popup = null;
     }
