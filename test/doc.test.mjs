@@ -67,6 +67,14 @@ test("SKILL.md activates an inactive tab before mounting instead of waiting for 
   assert.match(step1, /isn't `active`.*activate_tab \{ target \}/s);
 });
 
+// Without the file, a call after a reload finds no toolbar: "__avis is not defined".
+test("SKILL.md passes script_path on every call, the read back included, and tells the user a reload drops the toolbar", () => {
+  const skill = read("SKILL.md"), step = (n) => skill.split(`\n${n}. **`)[1].split(`\n${n + 1}. **`)[0];
+  assert.match(step(2), /`script_path` on every later call/);
+  assert.match(step(3), /reloads/);
+  assert.match(step(4), /eval_js \{ script_path, script: "return __avis\.summary\(\)"/);
+});
+
 test("SKILL.md resolves one group and marks the next working in a single call", () => {
   assert.match(read("SKILL.md"), /return \[__avis\.resolve\([^)]*\), __avis\.markWorking\(/);
 });
